@@ -432,6 +432,7 @@ static void dyn_dwm_load(void);
 static int fullscreen_on = FALSE;
 
 #ifdef FEAT_GUI_DARKTHEME
+# include "gui_w32_dark.h"
 
 static HINSTANCE hUxThemeLib = NULL;
 static DWORD (WINAPI *pSetPreferredAppMode)(DWORD) = NULL;
@@ -3209,6 +3210,7 @@ gui_mch_set_dark_theme(int dark)
 
     if (pFlushMenuThemes != NULL && win_version >= MAKE_VER(10, 0, 18362))
 	pFlushMenuThemes();
+	w32_dark_apply_controls(dark);
 }
 
     static void
@@ -3222,6 +3224,7 @@ dyn_uxtheme_load(void)
 	GetProcAddress(hUxThemeLib, MAKEINTRESOURCE(135));
     pFlushMenuThemes = (void (WINAPI *)(void))
 	GetProcAddress(hUxThemeLib, MAKEINTRESOURCE(136));
+	w32_dark_load_uxtheme(hUxThemeLib);
 
     if (pSetPreferredAppMode == NULL || pFlushMenuThemes == NULL)
     {
@@ -5161,6 +5164,13 @@ _OnNCHitTest(HWND hwnd, int xPos, int yPos)
     static LRESULT
 _OnNotify(HWND hwnd, UINT id, NMHDR *hdr)
 {
+	#if defined(FEAT_TOOLBAR) && defined(FEAT_GUI_DARKTHEME)
+{
+    LRESULT tb_res = 0;
+    if (w32_dark_handle_toolbar_draw(hdr, &tb_res))
+        return tb_res;
+}
+#endif
     switch (hdr->code)
     {
 	case TTN_GETDISPINFOW:
@@ -8727,6 +8737,14 @@ tabline_wndproc(
     int		idx1;
 
     HandleMouseHide(uMsg, lParam);
+
+	#ifdef FEAT_GUI_DARKTHEME
+{
+    LRESULT dark_res = 0;
+    if (w32_dark_handle_menu_msg(hwnd, uMsg, lParam, &dark_res))
+        return dark_res;
+}
+#endif
 
     switch (uMsg)
     {
